@@ -30,7 +30,7 @@ async def _merge_pending(context, chat_id: int, user_data: dict, auto_saved: lis
     existing = user_data.get("txs", [])
     if existing and time.time() - user_data.get("last_activity", 0) > _STALE_QUEUE_SECONDS:
         logger.info("Dropping %d stale unconfirmed transaction(s) from an abandoned session", len(existing))
-        dropped = "\n".join(f"• {t['date']} {t['merchant']} {t['amount']} RSD" for t in existing)
+        dropped = "\n".join(f"• {t['date']} {t['merchant']} - {t['amount']} RSD" for t in existing)
         await context.bot.send_message(
             chat_id=chat_id,
             text=f"⌛ Отменил незавершённую сессию (давно не подтверждали):\n{dropped}\nЕсли нужны — пришли ещё раз.",
@@ -94,7 +94,7 @@ async def _do_process_images(context, chat_id, user_id, loading_msg_id, images) 
 
     if not pending:
         if auto_saved:
-            lines = "\n".join(f"• {t['date']} {t['merchant']} {t['amount']} RSD → {t['suggested_category']}" for t in auto_saved)
+            lines = "\n".join(f"• {t['date']} {t['merchant']} - {t['amount']} RSD → {t['suggested_category']}" for t in auto_saved)
             await context.bot.edit_message_text(
                 chat_id=chat_id, message_id=loading_msg_id,
                 text=f"✅ Записано ({len(auto_saved)}):\n{lines}",
@@ -175,7 +175,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     if not pending:
         # Nothing to confirm — show report immediately
         if auto_saved:
-            lines = "\n".join(f"• {t['date']} {t['merchant']} {t['amount']} RSD → {t['suggested_category']}" for t in auto_saved)
+            lines = "\n".join(f"• {t['date']} {t['merchant']} - {t['amount']} RSD → {t['suggested_category']}" for t in auto_saved)
             await msg.edit_text(f"✅ Записано ({len(auto_saved)}):\n{lines}")
         else:
             await msg.delete()
