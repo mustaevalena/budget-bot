@@ -246,7 +246,9 @@ def main() -> None:
     app.add_handler(conv)
 
     logger.info("Bot started")
-    app.run_polling(drop_pending_updates=True)
+    # Running locally, the Mac sleeps sometimes — pick up messages sent while
+    # offline on wake instead of silently discarding them.
+    app.run_polling(drop_pending_updates=False)
 
 
 if __name__ == "__main__":
