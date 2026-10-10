@@ -13,6 +13,7 @@ from telegram.ext import (
     CommandHandler,
     ConversationHandler,
     MessageHandler,
+    PicklePersistence,
     filters,
 )
 
@@ -232,7 +233,11 @@ async def on_error(update: object, context) -> None:
 
 
 def main() -> None:
-    app = Application.builder().token(TELEGRAM_TOKEN).build()
+    # Running locally, the process can restart unexpectedly (crash, Mac sleep/wake,
+    # a code update) — persist pending-review state to disk so an in-progress card
+    # survives a restart instead of pointing at memory that's gone.
+    persistence = PicklePersistence(filepath="bot_state.pickle")
+    app = Application.builder().token(TELEGRAM_TOKEN).persistence(persistence).build()
     app.add_error_handler(on_error)
 
     conv = ConversationHandler(
@@ -258,6 +263,8 @@ def main() -> None:
         },
         fallbacks=[CommandHandler("cancel", cmd_cancel)],
         per_message=False,
+        persistent=True,
+        name="budget_conversation",
     )
 
     app.add_handler(CommandHandler("start", cmd_start))
