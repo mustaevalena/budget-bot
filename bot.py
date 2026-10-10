@@ -1,5 +1,11 @@
 import logging
 
+# Force this import eagerly, single-threaded, at startup. apscheduler otherwise
+# resolves its 'date' trigger lazily via importlib on first job_queue.run_once()
+# call — if several album photos arrive at once, multiple concurrent first-time
+# lazy loads can race and raise OSError("Resource deadlock avoided").
+import apscheduler.triggers.date  # noqa: F401
+
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -213,8 +219,21 @@ async def cb_back(update: Update, context) -> int:
     return CONFIRMING
 
 
+async def on_error(update: object, context) -> None:
+    logger.error("Unhandled exception: %s", context.error, exc_info=context.error)
+    if isinstance(update, Update) and update.effective_chat:
+        try:
+            await context.bot.send_message(
+                chat_id=update.effective_chat.id,
+                text="⚠️ Что-то пошло не так при обработке. Попробуй прислать ещё раз.",
+            )
+        except Exception:
+            pass
+
+
 def main() -> None:
     app = Application.builder().token(TELEGRAM_TOKEN).build()
+    app.add_error_handler(on_error)
 
     conv = ConversationHandler(
         entry_points=[

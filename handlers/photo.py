@@ -149,10 +149,23 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         context.user_data.setdefault("_ready", True)
 
         # Cancel existing job and reschedule (wait for more photos)
-        current_jobs = context.job_queue.get_jobs_by_name(group_key)
-        for job in current_jobs:
-            job.schedule_removal()
-        context.job_queue.run_once(_process_images, _ALBUM_DELAY, name=group_key)
+        try:
+            current_jobs = context.job_queue.get_jobs_by_name(group_key)
+            for job in current_jobs:
+                job.schedule_removal()
+            context.job_queue.run_once(_process_images, _ALBUM_DELAY, name=group_key)
+        except Exception as e:
+            logger.error("Failed to schedule album processing: %s", e, exc_info=True)
+            data = context.bot_data.pop(group_key, None)
+            if data:
+                try:
+                    await context.bot.edit_message_text(
+                        chat_id=data["chat_id"],
+                        message_id=data["msg_id"],
+                        text="❌ Не удалось поставить альбом в обработку. Пришли скрины ещё раз.",
+                    )
+                except Exception:
+                    pass
 
         return CONFIRMING
 
