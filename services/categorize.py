@@ -9,12 +9,11 @@ logger = logging.getLogger(__name__)
 def classify_transactions(txs: list[dict]) -> tuple[list[dict], list[dict]]:
     """Split parsed transactions into auto-saved and pending-confirmation lists.
 
-    A transaction auto-saves when its merchant exactly matches history, or its
-    canonical key (chain name with the numeric store id stripped) matches an
-    already-confirmed merchant-grouping rule. Otherwise it's pending; if its
-    canonical key merely resembles a known merchant that has no confirmed rule
-    yet, `tx["merge_candidate"]` is set so the UI can ask once whether to treat
-    it as the same chain going forward.
+    A transaction auto-saves when its merchant exactly matches history, matches
+    an already-confirmed merchant-grouping rule, or merely shares a canonical key
+    (first word of the name) with a merchant already in history — the known
+    merchant's category is reused without asking. Only merchants with no
+    resemblance to anything seen before are left pending for manual confirmation.
     """
     try:
         known_exact = get_merchant_categories()
@@ -47,7 +46,10 @@ def classify_transactions(txs: list[dict]) -> tuple[list[dict], list[dict]]:
 
         candidate = known_groups.get(ck)
         if candidate and candidate[0] != key:
-            tx["merge_candidate"] = {"canonical_key": ck, "example": candidate[0], "category": candidate[1]}
+            tx["suggested_category"] = candidate[1]
+            _save(tx, auto_saved, pending)
+            continue
+
         pending.append(tx)
 
     return auto_saved, pending
