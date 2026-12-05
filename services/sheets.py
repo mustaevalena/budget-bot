@@ -327,6 +327,29 @@ def get_merchant_categories() -> dict[str, str]:
     return mapping
 
 
+def get_existing_transactions() -> "Counter":
+    """Return Counter of (date "DD.MM", amount) for every row already in the sheet."""
+    from collections import Counter
+
+    service = _get_service()
+    result = service.spreadsheets().values().get(
+        spreadsheetId=SPREADSHEET_ID,
+        range=f"'{_TRANSACTIONS_SHEET}'!A:C",
+        valueRenderOption="UNFORMATTED_VALUE",
+    ).execute()
+    seen: Counter = Counter()
+    for row in result.get("values", [])[1:]:
+        if len(row) < 3:
+            continue
+        date = str(row[0]).strip().lstrip("'")
+        try:
+            amount = round(float(str(row[2]).replace(" ", "").replace(",", ".")))
+        except ValueError:
+            continue
+        seen[(date, amount)] += 1
+    return seen
+
+
 def append_transaction(date: str, merchant: str, amount: int, category: str, comment: str = "") -> None:
     service = _get_service()
 

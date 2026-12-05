@@ -62,6 +62,7 @@ def _save(tx: dict, auto_saved: list[dict], pending: list[dict]) -> None:
             merchant=tx["merchant"],
             amount=tx["amount"],
             category=tx["suggested_category"],
+            comment=tx.get("comment", ""),
         )
         auto_saved.append(tx)
     except Exception as e:
