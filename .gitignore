@@ -5,3 +5,6 @@ __pycache__/
 *.pyo
 bot_state.pickle
 bot.log
+*.key
+*.pub
+ssh-key-*
