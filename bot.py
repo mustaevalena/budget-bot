@@ -18,7 +18,6 @@ from telegram.ext import (
 )
 
 from config import TELEGRAM_TOKEN, CONFIRMING, CHOOSING_CATEGORY
-from handlers.document import handle_document
 from handlers.photo import handle_photo
 from handlers.text import handle_text
 from keyboards import category_keyboard, confirm_keyboard, format_card
@@ -244,15 +243,13 @@ def main() -> None:
     conv = ConversationHandler(
         entry_points=[
             MessageHandler(filters.PHOTO, handle_photo),
-            MessageHandler(filters.Document.PDF, handle_document),
             MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text),
         ],
         states={
             CONFIRMING: [
                 # Allow additional album photos to arrive while confirming
                 MessageHandler(filters.PHOTO, handle_photo),
-                MessageHandler(filters.Document.PDF, handle_document),
-                CallbackQueryHandler(cb_confirm, pattern=r"^confirm:"),
+                    CallbackQueryHandler(cb_confirm, pattern=r"^confirm:"),
                 CallbackQueryHandler(cb_merge_yes, pattern=r"^merge_yes:"),
                 CallbackQueryHandler(cb_merge_once, pattern=r"^merge_once:"),
                 CallbackQueryHandler(cb_skip, pattern=r"^skip:"),
