@@ -32,6 +32,8 @@ def format_card(tx: dict, idx: int = 0, total: int = 1) -> str:
         parts.append(tx["merchant"])
     parts.append(f"<b>{tx['amount']:,} RSD</b>{counter}")
     card = ("  |  ".join(parts) + f"\n🏷 {tx['suggested_category']}").replace(",", " ")
+    if tx.get("comment"):
+        card += f"\n💱 {tx['comment']}"
     mc = tx.get("merge_candidate")
     if mc:
         card += f"\n🔗 Похоже на «{mc['example']}» ({mc['category']}) — тот же мерчант?"

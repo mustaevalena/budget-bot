@@ -5,7 +5,7 @@ from datetime import datetime
 
 import anthropic
 
-from config import ANTHROPIC_API_KEY, CATEGORIES
+from config import ANTHROPIC_API_KEY, BAM_TO_RSD, CATEGORIES
 
 _client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
@@ -18,6 +18,7 @@ _SYSTEM = f"""Ты парсишь данные о расходах из скри
     "date": "DD.MM",
     "merchant": "название магазина или получателя",
     "amount": 1234,
+    "currency": "RSD",
     "suggested_category": "одна категория из списка"
   }}
 ]
@@ -29,7 +30,8 @@ _SYSTEM = f"""Ты парсишь данные о расходах из скри
 - Если на скрине нет ни одной транзакции — верни пустой массив []
 - date: формат DD.MM, если дата не указана — используй сегодняшнюю
 - merchant: короткое название (без лишних суффиксов типа SRB, doo, d.o.o.)
-- amount: целое число в RSD. Если валюта другая — всё равно запиши как есть
+- amount: сумма ровно так, как указано (число, можно с копейками, без знака и пробелов-разделителей)
+- currency: код валюты, как она указана рядом с суммой: RSD, BAM, EUR, USD и т.д. Боснийские марки (KM, КМ, BAM, «марки») — всегда "BAM". Если валюта не указана — "RSD". Ничего не конвертируй сам
 - suggested_category: строго одна из списка ниже
 - Игнорируй входящие переводы и пополнения счёта — только расходы
 
@@ -61,7 +63,13 @@ def _parse_response(text: str) -> list[dict]:
             item["date"] = today
         if item.get("suggested_category") not in CATEGORIES:
             item["suggested_category"] = CATEGORIES[0]
-        item["amount"] = int(item.get("amount", 0))
+        amount = float(item.get("amount", 0) or 0)
+        currency = str(item.pop("currency", "RSD") or "RSD").strip().upper()
+        if currency in ("BAM", "KM", "КМ"):
+            # Bosnian marks → dinars at a fixed rate; keep the original in the comment.
+            item["comment"] = f"≈ {amount:g} BAM × {BAM_TO_RSD:g}"
+            amount *= BAM_TO_RSD
+        item["amount"] = int(round(amount))
         result.append(item)
     return result
 

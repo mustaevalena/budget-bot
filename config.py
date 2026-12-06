@@ -6,6 +6,9 @@ load_dotenv()
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
 SPREADSHEET_ID = os.environ["SPREADSHEET_ID"]
+# Конвертация BAM (боснийские марки) → RSD. Марка привязана к евро (1 EUR = 1.95583 BAM),
+# динар около 117 за евро, итого ~60 RSD за марку. Можно переопределить переменной BAM_RSD_RATE.
+BAM_TO_RSD = float(os.environ.get("BAM_RSD_RATE", "60"))
 # GOOGLE_CREDENTIALS_JSON читается напрямую в sheets.py через os.environ
 
 CATEGORIES = [
