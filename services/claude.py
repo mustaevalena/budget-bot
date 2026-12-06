@@ -66,11 +66,16 @@ def _parse_response(text: str) -> list[dict]:
     return result
 
 
+def _response_text(response) -> str:
+    # Newer models may put a "thinking" block (no text) before the answer.
+    return "".join(b.text for b in response.content if getattr(b, "type", None) == "text" and b.text)
+
+
 def parse_screenshot(image_bytes: bytes, mime_type: str = "image/jpeg") -> list[dict]:
     b64 = base64.standard_b64encode(image_bytes).decode()
     today = _today_ddmm()
     response = _client.messages.create(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         max_tokens=2000,
         system=_SYSTEM,
         messages=[
@@ -89,13 +94,13 @@ def parse_screenshot(image_bytes: bytes, mime_type: str = "image/jpeg") -> list[
             }
         ],
     )
-    return _parse_response(response.content[0].text)
+    return _parse_response(_response_text(response))
 
 
 def parse_text(text: str) -> list[dict]:
     today = _today_ddmm()
     response = _client.messages.create(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         max_tokens=2000,
         system=_SYSTEM,
         messages=[
@@ -105,4 +110,4 @@ def parse_text(text: str) -> list[dict]:
             }
         ],
     )
-    return _parse_response(response.content[0].text)
+    return _parse_response(_response_text(response))

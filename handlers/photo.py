@@ -74,18 +74,24 @@ async def _process_images(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def _do_process_images(context, chat_id, user_id, loading_msg_id, images) -> None:
     all_txs = []
+    errors = []
     for image_bytes in images:
         try:
             txs = parse_screenshot(image_bytes)
             all_txs.extend(txs)
         except Exception as e:
             logger.error("Claude error on album image: %s", e)
+            errors.append(e)
 
-    await context.bot.edit_message_text(
-        chat_id=chat_id,
-        message_id=loading_msg_id,
-        text=f"🔍 Распознано транзакций: {len(all_txs)}" if all_txs else "❌ Транзакций не найдено.",
-    )
+    if all_txs:
+        text = f"🔍 Распознано транзакций: {len(all_txs)}"
+        if errors:
+            text += f"\n⚠️ {len(errors)} из {len(images)} скринов не удалось обработать — пришли их ещё раз."
+    elif errors:
+        text = f"❌ Не удалось обработать скрины (ошибка распознавания: {type(errors[0]).__name__}). Попробуй позже."
+    else:
+        text = "❌ Транзакций не найдено."
+    await context.bot.edit_message_text(chat_id=chat_id, message_id=loading_msg_id, text=text)
 
     if not all_txs:
         return
