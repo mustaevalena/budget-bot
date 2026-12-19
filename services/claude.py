@@ -19,6 +19,7 @@ _SYSTEM = f"""Ты парсишь данные о расходах из скри
     "merchant": "название магазина или получателя",
     "amount": 1234,
     "currency": "RSD",
+    "source": "freedom или other",
     "suggested_category": "одна категория из списка"
   }}
 ]
@@ -34,6 +35,15 @@ _SYSTEM = f"""Ты парсишь данные о расходах из скри
 - currency: код валюты, как она указана рядом с суммой: RSD, BAM, EUR, USD и т.д. Боснийские марки (KM, КМ, BAM, «марки») — всегда "BAM". Если валюта не указана — "RSD". Ничего не конвертируй сам
 - suggested_category: строго одна из списка ниже
 - Игнорируй входящие переводы и пополнения счёта — только расходы
+- source: "freedom", если скрин из приложения Freedom Bank, иначе "other" (для текста — "other"). Признаки Freedom: тёмная тема; сверху фильтры «Период», «Карта или счёт» и кнопка скачивания; под ними строка месяца с суммой и цветной полосой; снизу вкладки «Продукты / Статистика / Переводы / Чаты»; список сгруппирован по дням с заголовками вида «5 ноября», в строке — иконка, название, серая категория мерчанта, сумма со знаком и валютой и время
+
+Скрины Freedom (Статистика) разбирай особенно внимательно, строка за строкой сверху вниз:
+- date: берётся ТОЛЬКО из ближайшего заголовка дня («5 ноября» → "05.11") над строкой; время в строке на дату не влияет. Если над строкой нет видимого заголовка дня (он прокручен за верхний край) — дату определить нельзя, строку пропусти
+- Расход — отрицательная сумма («-62.99 RSD»). Записывай как расход только их
+- Пропускай: «Поступление средств» и любые суммы со знаком «+» (зелёные); «Между счетами» и прочие переводы между своими счетами; строки, обрезанные верхним или нижним краем экрана или размытые (у верхней и нижней границы списка они почти всегда видны не целиком)
+- amount: число из строки как есть (пробел в «2 176.00» — разделитель тысяч → 2176). Копейки можно округлить
+- currency: по символу/коду рядом с суммой: RSD, € → EUR, $ → USD, ₽ → RUB
+- merchant: название из первой строки блока (серая вторая строка — категория мерчанта банка, это не название; её можно использовать как подсказку для suggested_category)
 
 Список категорий:
 {chr(10).join(f'- {c}' for c in CATEGORIES)}
@@ -64,11 +74,19 @@ def _parse_response(text: str) -> list[dict]:
         if item.get("suggested_category") not in CATEGORIES:
             item["suggested_category"] = CATEGORIES[0]
         amount = float(item.get("amount", 0) or 0)
+        notes = []
+        if str(item.pop("source", "") or "").strip().lower() == "freedom":
+            notes.append("Freedom карта")
         currency = str(item.pop("currency", "RSD") or "RSD").strip().upper()
         if currency in ("BAM", "KM", "КМ"):
             # Bosnian marks → dinars at a fixed rate; keep the original in the comment.
-            item["comment"] = f"≈ {amount:g} BAM × {BAM_TO_RSD:g}"
+            notes.append(f"≈ {amount:g} BAM × {BAM_TO_RSD:g}")
             amount *= BAM_TO_RSD
+        elif currency != "RSD":
+            # Other currencies are not converted — flag it so the amount isn't mistaken for dinars.
+            notes.append(f"{amount:g} {currency}, не пересчитано")
+        if notes:
+            item["comment"] = "; ".join(notes)
         item["amount"] = int(round(amount))
         result.append(item)
     return result
