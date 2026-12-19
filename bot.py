@@ -220,6 +220,15 @@ async def cb_back(update: Update, context) -> int:
     return CONFIRMING
 
 
+async def cb_stale(update: Update, context) -> None:
+    query = update.callback_query
+    await query.answer("Эта карточка устарела — бот перезапускался. Пришли скрин заново.", show_alert=True)
+    try:
+        await query.edit_message_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+
+
 async def on_error(update: object, context) -> None:
     logger.error("Unhandled exception: %s", context.error, exc_info=context.error)
     if isinstance(update, Update) and update.effective_chat:
@@ -270,6 +279,9 @@ def main() -> None:
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("repair", cmd_repair))
     app.add_handler(conv)
+    # Buttons on a card whose conversation state is gone (e.g. Railway redeploy wipes
+    # bot_state.pickle) match no handler above — tell the user instead of staying silent.
+    app.add_handler(CallbackQueryHandler(cb_stale))
 
     logger.info("Bot started")
     # Running locally, the Mac sleeps sometimes — pick up messages sent while
