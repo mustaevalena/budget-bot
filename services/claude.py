@@ -93,7 +93,11 @@ def _parse_response(text: str) -> list[dict]:
 
 
 def _response_text(response) -> str:
-    # Newer models may put a "thinking" block (no text) before the answer.
+    # Newer models may put a "thinking" block (no text) before the answer. Thinking
+    # tokens count against max_tokens, so a long statement screenshot can get its JSON
+    # cut off mid-way — fail loudly instead of silently saving half a list.
+    if getattr(response, "stop_reason", None) == "max_tokens":
+        raise RuntimeError("Ответ модели обрезан по max_tokens — слишком много транзакций на скрине")
     return "".join(b.text for b in response.content if getattr(b, "type", None) == "text" and b.text)
 
 
@@ -102,7 +106,7 @@ def parse_screenshot(image_bytes: bytes, mime_type: str = "image/jpeg") -> list[
     today = _today_ddmm()
     response = _client.messages.create(
         model="claude-sonnet-5-5",
-        max_tokens=2000,
+        max_tokens=8000,
         system=_SYSTEM,
         messages=[
             {
@@ -127,7 +131,7 @@ def parse_text(text: str) -> list[dict]:
     today = _today_ddmm()
     response = _client.messages.create(
         model="claude-sonnet-5-5",
-        max_tokens=2000,
+        max_tokens=8000,
         system=_SYSTEM,
         messages=[
             {
