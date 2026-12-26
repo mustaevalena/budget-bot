@@ -311,7 +311,10 @@ def add_merchant_rule(canonical_key: str, category: str, example_merchant: str) 
 
 
 def get_merchant_categories() -> dict[str, str]:
-    """Return {merchant: last_used_category} from transaction history."""
+    """Return {merchant: most_recent_category} from transaction history.
+
+    The sheet is newest-first, so the first row seen for a merchant is its latest
+    transaction — keep that one (setdefault) and ignore older rows."""
     service = _get_service()
     result = service.spreadsheets().values().get(
         spreadsheetId=SPREADSHEET_ID,
@@ -323,7 +326,7 @@ def get_merchant_categories() -> dict[str, str]:
         if len(row) >= 3:
             merchant, _, category = row[0], row[1], row[2]
             if merchant and category:
-                mapping[merchant.strip().lower()] = category
+                mapping.setdefault(merchant.strip().lower(), category)
     return mapping
 
 
