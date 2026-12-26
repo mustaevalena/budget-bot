@@ -1,6 +1,6 @@
 import logging
 
-from services.merchant_grouping import canonical_key
+from services.merchant_grouping import canonical_key, chain_key
 from services.sheets import append_transaction, get_merchant_categories, get_merchant_rules
 
 logger = logging.getLogger(__name__)
@@ -24,35 +24,42 @@ def classify_transactions(txs: list[dict]) -> tuple[list[dict], list[dict]]:
     except Exception:
         known_rules = {}
 
+    # Group history by both keys: the original first-word key and the number-stripped
+    # chain key (so "Maxi 135" finds "Maxi 149", "216 - C Market 613" finds "C Market 322").
+    # known_exact is newest-first, so setdefault keeps the most recent merchant's category.
     known_groups: dict[str, tuple[str, str]] = {}
     for merchant, category in known_exact.items():
-        known_groups.setdefault(canonical_key(merchant), (merchant, category))
+        for k in (canonical_key(merchant), chain_key(merchant)):
+            known_groups.setdefault(k, (merchant, category))
 
     auto_saved: list[dict] = []
     pending: list[dict] = []
     for tx in txs:
-        key = tx["merchant"].strip().lower()
-        ck = canonical_key(tx["merchant"])
-
-        if key in known_exact:
-            tx["suggested_category"] = known_exact[key]
+        category = lookup_category(tx["merchant"], known_exact, known_rules, known_groups)
+        if category:
+            tx["suggested_category"] = category
             _save(tx, auto_saved, pending)
-            continue
-
-        if ck in known_rules:
-            tx["suggested_category"] = known_rules[ck]
-            _save(tx, auto_saved, pending)
-            continue
-
-        candidate = known_groups.get(ck)
-        if candidate and candidate[0] != key:
-            tx["suggested_category"] = candidate[1]
-            _save(tx, auto_saved, pending)
-            continue
-
-        pending.append(tx)
+        else:
+            pending.append(tx)
 
     return auto_saved, pending
+
+
+def lookup_category(merchant, known_exact, known_rules, known_groups):
+    """Category for a merchant already known (exactly, via a confirmed rule, or as the
+    same chain under a different store number); None if it needs a manual choice."""
+    key = merchant.strip().lower()
+    if key in known_exact:
+        return known_exact[key]
+    keys = (canonical_key(merchant), chain_key(merchant))
+    for k in keys:
+        if k in known_rules:
+            return known_rules[k]
+    for k in keys:
+        candidate = known_groups.get(k)
+        if candidate:
+            return candidate[1]
+    return None
 
 
 def _save(tx: dict, auto_saved: list[dict], pending: list[dict]) -> None:
